@@ -88,6 +88,20 @@ fun ProfileSelectionScreen(
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
+    var showAddProfilePinDialog by remember { mutableStateOf(false) }
+    val primaryProfile = remember(profileState.profiles) {
+        profileState.profiles.find { it.profileIndex == 1 }
+    }
+    val isAddProfileLocked = primaryProfile?.pinEnabled == true
+    val onAddProfileClick: () -> Unit = {
+        if (interactionEnabled) {
+            if (isAddProfileLocked) {
+                showAddProfilePinDialog = true
+            } else {
+                onAddProfile()
+            }
+        }
+    }
     var isEditMode by remember { mutableStateOf(false) }
     var hoveredProfileIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -238,7 +252,8 @@ fun ProfileSelectionScreen(
                                 AddProfileCard(
                                     animDelay = currentIndex * 80,
                                     enabled = interactionEnabled,
-                                    onClick = onAddProfile,
+                                    isLocked = isAddProfileLocked,
+                                    onClick = onAddProfileClick,
                                 )
                             }
                         }
@@ -275,7 +290,8 @@ fun ProfileSelectionScreen(
                                         AddProfileCard(
                                             animDelay = currentIndex * 80,
                                             enabled = interactionEnabled,
-                                            onClick = onAddProfile,
+                                            isLocked = isAddProfileLocked,
+                                            onClick = onAddProfileClick,
                                         )
                                     }
                                     index++
@@ -350,6 +366,22 @@ fun ProfileSelectionScreen(
                 }
             },
             onDismiss = { pinDialogProfile = null },
+        )
+    }
+
+    if (showAddProfilePinDialog && primaryProfile != null) {
+        PinEntryDialog(
+            profileName = primaryProfile.name.ifBlank {
+                stringResource(Res.string.profile_label_number, primaryProfile.profileIndex)
+            },
+            onVerify = { pin -> ProfileRepository.verifyPin(primaryProfile.profileIndex, pin) },
+            onVerified = {
+                showAddProfilePinDialog = false
+                if (interactionEnabled) {
+                    onAddProfile()
+                }
+            },
+            onDismiss = { showAddProfilePinDialog = false },
         )
     }
 }
@@ -549,6 +581,7 @@ private fun ProfileAvatarCard(
 private fun AddProfileCard(
     animDelay: Int,
     enabled: Boolean,
+    isLocked: Boolean = false,
     onClick: () -> Unit,
 ) {
     val animAlpha = remember { Animatable(0f) }
@@ -610,6 +643,24 @@ private fun AddProfileCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(40.dp),
                 )
+            }
+            if (isLocked) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
 

@@ -341,6 +341,14 @@ object ProfileRepository {
     }
 
     suspend fun deleteProfile(profileIndex: Int) {
+        if (profileIndex == 1) {
+            log.w { "Refusing to delete primary profile" }
+            return
+        }
+        if (_state.value.profiles.find { it.profileIndex == profileIndex }?.pinEnabled == true) {
+            log.w { "Refusing to delete PIN-locked profile $profileIndex" }
+            return
+        }
         if (AuthRepository.state.value.isAnonymous) {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
