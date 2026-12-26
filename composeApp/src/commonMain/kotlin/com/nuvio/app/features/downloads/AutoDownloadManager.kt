@@ -21,6 +21,7 @@ import com.nuvio.app.features.streams.StreamLoadCompletion
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.streamAddonInstanceId
+import com.nuvio.app.features.streams.supportsStream
 import com.nuvio.app.features.streams.toPluginProviderGroups
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
