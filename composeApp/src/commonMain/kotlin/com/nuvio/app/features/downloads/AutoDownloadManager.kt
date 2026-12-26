@@ -89,7 +89,7 @@ object AutoDownloadManager {
                 title = label,
                 logo = preview.logo,
                 poster = preview.poster,
-                background = preview.background,
+                background = preview.banner,
                 seasonNumber = null,
                 episodeNumber = null,
                 episodeTitle = null,
