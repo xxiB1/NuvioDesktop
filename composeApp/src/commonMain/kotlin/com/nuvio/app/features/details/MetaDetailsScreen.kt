@@ -143,6 +143,7 @@ import com.nuvio.app.features.details.components.formatRating
 import com.nuvio.app.features.details.components.ratingReference
 import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.details.components.SeasonWatchedActionSheet
+import com.nuvio.app.features.downloads.AutoDownloadManager
 import com.nuvio.app.features.details.components.TabletArtworkBackdropAlignment
 import com.nuvio.app.features.details.components.TabletDetailBackdrop
 import com.nuvio.app.features.details.components.TabletDetailHero
@@ -1908,6 +1909,9 @@ fun MetaDetailsScreen(
                                 seasonLabel = seasonLabel,
                                 isSeasonWatched = isSeasonWatched,
                                 canMarkPreviousSeasons = canMarkPreviousSeasons,
+                                onDownloadSeason = {
+                                    AutoDownloadManager.enqueueSeason(meta, selectedSeason, todayIsoDate)
+                                },
                                 onDismiss = { selectedSeasonForActions = null },
                                 onToggleSeasonWatched = {
                                     WatchingActions.toggleSeasonWatched(

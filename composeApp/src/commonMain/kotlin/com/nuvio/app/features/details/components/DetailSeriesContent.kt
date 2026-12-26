@@ -37,7 +37,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.downloads.AutoDownloadManager
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -183,6 +188,9 @@ fun DetailSeriesContent(
         ?.takeIf { it in groupedEpisodes }
         ?: defaultSeason
 
+    val bulkProgress by remember { AutoDownloadManager.bulkProgress }.collectAsStateWithLifecycle()
+    val activeBulkForThisShow = bulkProgress?.takeIf { it.label.startsWith(meta.name) }
+
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val sizing = seriesContentSizing(maxWidth.value)
         val containerWidthDp = maxWidth.value
@@ -190,6 +198,30 @@ fun DetailSeriesContent(
         Column(
             verticalArrangement = Arrangement.spacedBy(if (isDesktop) 12.dp else 16.dp),
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SeriesBulkDownloadChip(
+                    label = "Download Season $currentSeason",
+                    onClick = { AutoDownloadManager.enqueueSeason(meta, currentSeason) },
+                )
+                if (seasons.count { it > 0 } > 1) {
+                    SeriesBulkDownloadChip(
+                        label = "Download All Seasons",
+                        onClick = { AutoDownloadManager.enqueueAllSeasons(meta) },
+                    )
+                }
+                activeBulkForThisShow?.let { progress ->
+                    SeriesBulkDownloadChip(
+                        label = "Queuing ${progress.current}/${progress.total} (Cancel)",
+                        onClick = { AutoDownloadManager.cancelBulkDownload() },
+                    )
+                }
+            }
             SeriesSeasonSelector(
                 meta = meta,
                 seasons = seasons,
@@ -368,6 +400,40 @@ internal fun DetailSeriesListEpisode(
             sizing = sizing,
             onClick = { onEpisodeClick?.invoke(episode) },
             onLongPress = { onEpisodeLongPress?.invoke(episode) },
+        )
+    }
+}
+
+@Composable
+private fun SeriesBulkDownloadChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(999.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Download,
+            contentDescription = label,
+            tint = Color.White,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
+            maxLines = 1,
         )
     }
 }
