@@ -113,6 +113,8 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import androidx.compose.material.icons.rounded.Download
+import com.nuvio.app.features.downloads.AutoDownloadManager
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -472,6 +474,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Downloads -> DownloadsRepository.markCompletedSeen()
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -1532,6 +1535,7 @@ internal fun MainAppContent(
                             AppScreenTab.Home -> "home"
                             AppScreenTab.Search -> "search"
                             AppScreenTab.Library -> "library"
+                            AppScreenTab.Downloads -> "downloads"
                             AppScreenTab.Settings -> "settings"
                         }
                         // The navigation rail can be a sidebar or the floating top bar depending on
@@ -1656,7 +1660,17 @@ internal fun MainAppContent(
                                         activateTab(AppScreenTab.Settings)
                                     }
                                 },
-                                onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
+                                onDownloadsClick = { activateTab(AppScreenTab.Downloads) },
+                                onOpenDownloadItem = ::openDownloadedItem,
+                                onOpenDownloadDetails = { dl ->
+                                    navController.navigate(
+                                        DetailRoute(
+                                            type = dl.parentMetaType,
+                                            id = dl.parentMetaId,
+                                            title = dl.title,
+                                        ),
+                                    )
+                                },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
@@ -2215,6 +2229,15 @@ internal fun MainAppContent(
                                         ),
                                     )
                                 }
+                                if (canPlayContinueWatching(item)) {
+                                    add(
+                                        PosterZoomOverlayAction(
+                                            icon = Icons.Rounded.Download,
+                                            label = "Download",
+                                            onSelected = { AutoDownloadManager.enqueueFromContinueWatching(item) },
+                                        ),
+                                    )
+                                }
                                 add(
                                     PosterZoomOverlayAction(
                                         icon = Icons.Default.DeleteOutline,
@@ -2253,6 +2276,9 @@ internal fun MainAppContent(
                 onMarkWatched = selectedContinueWatchingForActions
                     ?.takeIf { it.canMarkWatched() }
                     ?.let { item -> { onContinueWatchingMarkWatched(item) } },
+                onDownload = selectedContinueWatchingForActions
+                    ?.takeIf { canPlayContinueWatching(it) }
+                    ?.let { item -> { AutoDownloadManager.enqueueFromContinueWatching(item) } },
                 onRemove = {
                     selectedContinueWatchingForActions?.let(onContinueWatchingRemove)
                 },

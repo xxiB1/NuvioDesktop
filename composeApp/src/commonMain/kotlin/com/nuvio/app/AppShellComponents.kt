@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +83,8 @@ import com.nuvio.app.features.home.HomeScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.ProvideHomePrefetch
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsScreen
 import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
@@ -113,6 +116,7 @@ import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
 import nuvio.composeapp.generated.resources.compose_settings_page_root
+import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.painterResource
@@ -177,6 +181,8 @@ internal data class AppTabActions(
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
+    val onOpenDownloadItem: ((DownloadItem) -> Unit)? = null,
+    val onOpenDownloadDetails: ((DownloadItem) -> Unit)? = null,
     val onCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
@@ -294,6 +300,16 @@ internal fun AppTabHost(
                     onDownloadsClick = actions.onDownloadsClick,
                     onCalendarClick = actions.onCalendarClick,
                     disintegrationRequest = state.libraryDisintegrationRequest,
+                )
+            }
+
+            AppScreenTab.Downloads -> {
+                DownloadsScreen(
+                    onBack = {},
+                    onOpenDownload = { item -> actions.onOpenDownloadItem?.invoke(item) },
+                    onOpenDetails = { item -> actions.onOpenDownloadDetails?.invoke(item) },
+                    topChromePadding = state.topChromePadding,
+                    showBackButton = false,
                 )
             }
 
@@ -597,6 +613,29 @@ internal fun TabletFloatingTopBar(
                         },
                     )
                     TabletTopPillItem(
+                        label = stringResource(Res.string.compose_settings_root_downloads_title),
+                        selected = selectedTab == AppScreenTab.Downloads,
+                        focusId = "top_nav_downloads",
+                        onClick = { onTabSelected(AppScreenTab.Downloads) },
+                        labelFraction = labelFraction,
+                        pillHeight = pillHeight,
+                        expandedHorizontalPadding = expandedHorizontalPadding,
+                        collapsedHorizontalPadding = iconCollapsedPadding,
+                        textStyle = labelTextStyle,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
+                                modifier = Modifier.size(navIconSize),
+                                tint = if (selectedTab == AppScreenTab.Downloads) {
+                                    tokens.colors.textPrimary
+                                } else {
+                                    Color.White.copy(alpha = 0.70f)
+                                },
+                            )
+                        },
+                    )
+                    TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_settings),
                         selected = selectedTab == AppScreenTab.Settings,
                         focusId = "top_nav_settings",
@@ -861,6 +900,20 @@ internal fun DesktopHoverSidebar(
                     Icon(
                         painter = painterResource(Res.drawable.sidebar_library),
                         contentDescription = stringResource(Res.string.compose_nav_library),
+                        modifier = Modifier.size(DesktopSidebarIconSize),
+                        tint = color,
+                    )
+                }
+                DesktopSidebarItem(
+                    id = "sidebar_downloads",
+                    label = stringResource(Res.string.compose_settings_root_downloads_title),
+                    selected = selectedTab == AppScreenTab.Downloads,
+                    expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Downloads) },
+                ) { color ->
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )
