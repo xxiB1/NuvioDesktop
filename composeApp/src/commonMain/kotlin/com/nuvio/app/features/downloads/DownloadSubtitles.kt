@@ -25,6 +25,15 @@ internal object DownloadSubtitles {
         val manifest = readManifest(storage)
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
+        val subtitlePreference = DownloadSubtitleOption.fromKey(
+            DownloadsRepository.uiState.value.preferredSubtitleLanguage,
+        )
+        if (subtitlePreference == DownloadSubtitleOption.OFF) {
+            runCatching {
+                storage.write("manifest.json", json.encodeToString(SubtitleManifest(complete = true, tracks = saved)))
+            }
+            return@withContext
+        }
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val addonSubtitles = loadAddonSubtitles(item.subtitleRequests).map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display)
@@ -33,7 +42,8 @@ internal object DownloadSubtitles {
             .distinctBy { it.url }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true)) &&
-                    saved.none { it.sourceUrl == subtitle.url }
+                    saved.none { it.sourceUrl == subtitle.url } &&
+                    subtitlePreference.matches(subtitle.language, subtitle.name)
             }
         for (batch in pending.chunked(4)) {
             val fetched = coroutineScope {

@@ -81,6 +81,8 @@ data class DownloadItem(
 
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
+    val preferredQuality: String = DownloadPreferences.DEFAULT_QUALITY_KEY,
+    val preferredSubtitleLanguage: String = DownloadPreferences.DEFAULT_SUBTITLE_KEY,
 ) {
     val activeItems: List<DownloadItem>
         get() = items.filter { it.status != DownloadStatus.Completed }

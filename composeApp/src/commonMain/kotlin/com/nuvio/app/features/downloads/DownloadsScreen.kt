@@ -11,8 +11,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +82,8 @@ fun DownloadsScreen(
     initialShowId: String? = null,
     onNavigateToShow: ((showId: String, title: String) -> Unit)? = null,
     onBackFromShow: (() -> Unit)? = null,
+    topChromePadding: Dp? = null,
+    showBackButton: Boolean = true,
 ) {
     val uiState by remember {
         DownloadsRepository.ensureLoaded()
@@ -93,6 +104,10 @@ fun DownloadsScreen(
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPreferencesDialog by rememberSaveable { mutableStateOf(false) }
+    val bulkProgress by remember { AutoDownloadManager.bulkProgress }.collectAsStateWithLifecycle()
+    val selectedQuality = DownloadQualityOption.fromKey(uiState.preferredQuality)
+    val selectedSubtitle = DownloadSubtitleOption.fromKey(uiState.preferredSubtitleLanguage)
     val speeds = rememberDownloadSpeeds(uiState.items)
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
@@ -117,14 +132,25 @@ fun DownloadsScreen(
                 } else {
                     selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
                 },
-                onBack = {
-                    if (selectedShowId != null) {
-                        onBackFromShow?.invoke() ?: run { selectedShowId = null }
-                    } else {
-                        onBack()
+                topPadding = topChromePadding,
+                onBack = if (showBackButton || selectedShowId != null) {
+                    {
+                        if (selectedShowId != null) {
+                            onBackFromShow?.invoke() ?: run { selectedShowId = null }
+                        } else {
+                            onBack()
+                        }
                     }
-                },
+                } else null,
                 actions = {
+                    IconButton(
+                        onClick = { showPreferencesDialog = true },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Download preferences",
+                        )
+                    }
                     IconButton(
                         onClick = {
                             if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
@@ -139,6 +165,75 @@ fun DownloadsScreen(
                     }
                 },
             )
+        }
+
+        if (selectedShowId == null) {
+            item(key = "download_defaults_banner") {
+                val tokens = MaterialTheme.nuvio
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.spacing.screenHorizontal, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tokens.colors.surfaceCard)
+                        .clickable { showPreferencesDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Default Download Settings",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = tokens.colors.textPrimary,
+                        )
+                        Text(
+                            text = "${selectedQuality.label}  ·  Subtitles: ${selectedSubtitle.label}",
+                            style = MaterialTheme.nuvioTypeScale.bodySm,
+                            color = tokens.colors.textMuted,
+                        )
+                    }
+                    Text(
+                        text = "Change",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.colors.accent,
+                    )
+                }
+            }
+            bulkProgress?.let { progress ->
+                item(key = "bulk_queue_progress") {
+                    val tokens = MaterialTheme.nuvio
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.colors.surfaceCard)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Queuing ${progress.label}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = tokens.colors.textPrimary,
+                            )
+                            Text(
+                                text = "${progress.current}/${progress.total} checked  ·  ${progress.queued} queued",
+                                style = MaterialTheme.nuvioTypeScale.bodySm,
+                                color = tokens.colors.textMuted,
+                            )
+                        }
+                        IconButton(onClick = { AutoDownloadManager.cancelBulkDownload() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Cancel queuing",
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         val showId = selectedShowId
@@ -188,6 +283,76 @@ fun DownloadsScreen(
             onDismiss = { deleteItemId = null },
         )
     }
+
+    if (showPreferencesDialog) {
+        DownloadPreferencesDialog(
+            selectedQuality = selectedQuality,
+            selectedSubtitle = selectedSubtitle,
+            onSelectQuality = { DownloadsRepository.setPreferredQuality(it.storageKey) },
+            onSelectSubtitle = { DownloadsRepository.setPreferredSubtitleLanguage(it.storageKey) },
+            onDismiss = { showPreferencesDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun DownloadPreferencesDialog(
+    selectedQuality: DownloadQualityOption,
+    selectedSubtitle: DownloadSubtitleOption,
+    onSelectQuality: (DownloadQualityOption) -> Unit,
+    onSelectSubtitle: (DownloadSubtitleOption) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Default Download Settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Preferred Quality",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                DownloadQualityOption.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectQuality(option) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = option == selectedQuality,
+                            onClick = { onSelectQuality(option) },
+                        )
+                        Text(text = option.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Text(
+                    text = "Subtitle Language",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                DownloadSubtitleOption.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectSubtitle(option) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = option == selectedSubtitle,
+                            onClick = { onSelectSubtitle(option) },
+                        )
+                        Text(text = option.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        },
+    )
 }
 
 private fun LazyListScope.downloadsRootContent(

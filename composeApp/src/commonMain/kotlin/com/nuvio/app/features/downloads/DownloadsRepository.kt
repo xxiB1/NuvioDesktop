@@ -43,6 +43,35 @@ object DownloadsRepository {
         _hasUnseenCompleted.value = false
     }
 
+    fun setPreferredQuality(qualityKey: String) {
+        ensureLoaded()
+        val normalized = DownloadQualityOption.fromKey(qualityKey).storageKey
+        _uiState.update { it.copy(preferredQuality = normalized) }
+        persist()
+    }
+
+    fun setPreferredSubtitleLanguage(languageKey: String) {
+        ensureLoaded()
+        val normalized = DownloadSubtitleOption.fromKey(languageKey).storageKey
+        _uiState.update { it.copy(preferredSubtitleLanguage = normalized) }
+        persist()
+    }
+
+    fun isContentQueuedOrCompleted(
+        parentMetaId: String,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Boolean {
+        ensureLoaded()
+        val key = buildLogicalKey(parentMetaId, seasonNumber, episodeNumber)
+        return _uiState.value.items.any { item ->
+            item.logicalContentKey == key &&
+                (item.status == DownloadStatus.Downloading ||
+                    item.status == DownloadStatus.Paused ||
+                    item.status == DownloadStatus.Completed)
+        }
+    }
+
     fun clearLocalState() {
         activeHandles.values.forEach(DownloadsTaskHandle::cancel)
         activeHandles.clear()
@@ -326,7 +355,14 @@ object DownloadsRepository {
         }
 
         var shouldPersistNormalized = false
-        val normalized = DownloadsCodec.decodeItems(payload)
+        val decodedPayload = DownloadsCodec.decodePayload(payload)
+        _uiState.update {
+            it.copy(
+                preferredQuality = decodedPayload.preferredQuality,
+                preferredSubtitleLanguage = decodedPayload.preferredSubtitleLanguage,
+            )
+        }
+        val normalized = decodedPayload.items
             .map { item ->
                 val statusNormalized = DownloadsPlatformDownloader.restoreItem(item)
 
@@ -443,7 +479,7 @@ object DownloadsRepository {
         if (items.any { it.status == DownloadStatus.Completed && previousStatuses[it.id].let { status -> status != null && status != DownloadStatus.Completed } }) {
             _hasUnseenCompleted.value = true
         }
-        _uiState.value = DownloadsUiState(
+        _uiState.value = _uiState.value.copy(
             items = items,
         )
         notifyLiveStatusPlatform()
@@ -456,8 +492,13 @@ object DownloadsRepository {
     }
 
     private fun persist() {
+        val state = _uiState.value
         DownloadsStorage.savePayload(
-            DownloadsCodec.encodeItems(_uiState.value.items),
+            DownloadsCodec.encodePayload(
+                items = state.items,
+                preferredQuality = state.preferredQuality,
+                preferredSubtitleLanguage = state.preferredSubtitleLanguage,
+            ),
         )
     }
 
@@ -494,6 +535,8 @@ object DownloadsRepository {
 @Serializable
 private data class StoredDownloadsPayload(
     val items: List<DownloadItem> = emptyList(),
+    val preferredQuality: String = DownloadPreferences.DEFAULT_QUALITY_KEY,
+    val preferredSubtitleLanguage: String = DownloadPreferences.DEFAULT_SUBTITLE_KEY,
 )
 
 private object DownloadsCodec {
@@ -502,15 +545,21 @@ private object DownloadsCodec {
         encodeDefaults = true
     }
 
-    fun decodeItems(payload: String): List<DownloadItem> =
+    fun decodePayload(payload: String): StoredDownloadsPayload =
         runCatching {
-            json.decodeFromString<StoredDownloadsPayload>(payload).items
-        }.getOrDefault(emptyList())
+            json.decodeFromString<StoredDownloadsPayload>(payload)
+        }.getOrDefault(StoredDownloadsPayload())
 
-    fun encodeItems(items: Collection<DownloadItem>): String =
+    fun encodePayload(
+        items: Collection<DownloadItem>,
+        preferredQuality: String,
+        preferredSubtitleLanguage: String,
+    ): String =
         json.encodeToString(
             StoredDownloadsPayload(
                 items = items.toList(),
+                preferredQuality = preferredQuality,
+                preferredSubtitleLanguage = preferredSubtitleLanguage,
             ),
         )
 }
