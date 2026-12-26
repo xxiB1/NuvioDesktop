@@ -156,7 +156,7 @@ internal fun MainTabsDestination(
                     selected = selectedTab == AppScreenTab.Downloads,
                     onClick = { onTabSelected(AppScreenTab.Downloads) },
                     icon = Icons.Rounded.Download,
-                    label = stringResource(Res.string.compose_settings_root_downloads_title),
+                    label = "Saved",
                 ),
                 FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Settings,

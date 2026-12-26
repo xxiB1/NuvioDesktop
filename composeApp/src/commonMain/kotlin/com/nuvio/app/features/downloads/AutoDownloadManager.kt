@@ -7,6 +7,7 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.normalizeSeasonNumber
@@ -61,6 +62,46 @@ object AutoDownloadManager {
         activeBulkJob = null
         _bulkProgress.value = null
         NuvioToastController.show("Bulk download queuing cancelled")
+    }
+
+    fun enqueueFromPoster(preview: MetaPreview) {
+        scope.launch {
+            val label = preview.name.ifBlank { preview.id }
+            if (preview.type.equals("series", ignoreCase = true) ||
+                preview.type.equals("tv", ignoreCase = true) ||
+                preview.type.equals("anime", ignoreCase = true)
+            ) {
+                NuvioToastController.show("Loading episodes for $label...")
+                val meta = MetaDetailsRepository.fetch(preview.type, preview.id)
+                if (meta != null && meta.videos.isNotEmpty()) {
+                    enqueueAllSeasons(meta)
+                } else {
+                    NuvioToastController.show("Could not load episodes for $label")
+                }
+                return@launch
+            }
+            NuvioToastController.show("Finding download for $label...")
+            val result = resolveAndEnqueue(
+                contentType = preview.type,
+                videoId = preview.id,
+                parentMetaId = preview.id,
+                parentMetaType = preview.type,
+                title = label,
+                logo = preview.logo,
+                poster = preview.poster,
+                background = preview.background,
+                seasonNumber = null,
+                episodeNumber = null,
+                episodeTitle = null,
+                episodeThumbnail = null,
+            )
+            when (result) {
+                DownloadEnqueueResult.Started -> NuvioToastController.show("Downloading $label")
+                DownloadEnqueueResult.Replaced -> NuvioToastController.show("Updated download for $label")
+                null -> NuvioToastController.show("No downloadable stream found for $label")
+                else -> NuvioToastController.show(result.toastMessage())
+            }
+        }
     }
 
     fun enqueueFromContinueWatching(item: ContinueWatchingItem) {

@@ -613,7 +613,7 @@ internal fun TabletFloatingTopBar(
                         },
                     )
                     TabletTopPillItem(
-                        label = stringResource(Res.string.compose_settings_root_downloads_title),
+                        label = "Saved",
                         selected = selectedTab == AppScreenTab.Downloads,
                         focusId = "top_nav_downloads",
                         onClick = { onTabSelected(AppScreenTab.Downloads) },
@@ -906,7 +906,7 @@ internal fun DesktopHoverSidebar(
                 }
                 DesktopSidebarItem(
                     id = "sidebar_downloads",
-                    label = stringResource(Res.string.compose_settings_root_downloads_title),
+                    label = "Saved",
                     selected = selectedTab == AppScreenTab.Downloads,
                     expanded = sidebarExpanded,
                     onClick = { selectTab(AppScreenTab.Downloads) },

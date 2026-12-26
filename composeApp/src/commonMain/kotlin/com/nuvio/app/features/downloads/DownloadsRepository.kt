@@ -373,7 +373,7 @@ object DownloadsRepository {
                 localUriNormalized
             }
 
-        _uiState.value = DownloadsUiState(normalized)
+        _uiState.value = _uiState.value.copy(items = normalized)
         notifyLiveStatusPlatform()
         if (shouldPersistNormalized) {
             persist()

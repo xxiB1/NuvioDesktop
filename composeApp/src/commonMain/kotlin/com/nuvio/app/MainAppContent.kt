@@ -2164,6 +2164,13 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
+                            PosterZoomOverlayAction(
+                                icon = Icons.Rounded.Download,
+                                label = "Download",
+                                onSelected = {
+                                    AutoDownloadManager.enqueueFromPoster(preview)
+                                },
+                            ),
                         ),
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
